@@ -55,6 +55,22 @@ class ApiClient {
     );
   }
 
+  Future<Education> updateEducation({
+    required String id,
+    required String token,
+    required Map<String, dynamic> changes,
+  }) async {
+    final response = await _client.patch(
+      _uri('$_educations${Uri.encodeComponent(id)}/'),
+      headers: {..._jsonHeaders, 'Authorization': 'Token $token'},
+      body: jsonEncode(changes),
+    );
+    _ensureSuccess(response);
+    return Education.fromJson(
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+    );
+  }
+
   Future<Education> createEducation(
     Education education, {
     required String token,

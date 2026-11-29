@@ -1,12 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:provider/provider.dart';
 
 class EducationDetailScreen extends StatefulWidget {
-  const EducationDetailScreen({super.key, required this.education});
+  const EducationDetailScreen({
+    super.key,
+    required this.education,
+    this.onChanged,
+  });
 
   final Education education;
+  final VoidCallback? onChanged;
 
   @override
   State<EducationDetailScreen> createState() => _EducationDetailScreenState();
@@ -72,6 +79,21 @@ class _EducationDetailScreenState extends State<EducationDetailScreen> {
     );
   }
 
+  Future<void> _edit(Education education) async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final saved = await Navigator.of(context).push<Education>(
+      MaterialPageRoute(builder: (_) => EducationFormPage(initial: education)),
+    );
+    if (!mounted || saved == null) return;
+    setState(() {
+      _detail = Future.value(saved);
+    });
+    widget.onChanged?.call();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Perubahan pendidikan tersimpan.')),
+    );
+  }
+
   Widget _content(Education education) {
     final text = Theme.of(context).textTheme;
     final imageUrl = education.educationImageUrl.trim();
@@ -98,6 +120,15 @@ class _EducationDetailScreenState extends State<EducationDetailScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         Text(education.schoolName, style: text.headlineSmall),
+        if (education.id != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _edit(education),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit Pendidikan'),
+            ),
+          ),
         if (imageUrl.isNotEmpty)
           Image.network(
             imageUrl,

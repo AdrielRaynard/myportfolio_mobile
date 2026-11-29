@@ -164,7 +164,8 @@ class _EducationListPageState extends State<EducationListPage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               sliver: SliverList.builder(
                 itemCount: entries.length,
-                itemBuilder: (_, index) => _EducationCard(entries[index]),
+                itemBuilder: (_, index) =>
+                    _EducationCard(entries[index], onChanged: _reload),
               ),
             ),
         ],
@@ -174,7 +175,9 @@ class _EducationListPageState extends State<EducationListPage> {
 }
 
 class _EducationCard extends StatelessWidget {
-  const _EducationCard(this.entry);
+  const _EducationCard(this.entry, {required this.onChanged});
+
+  final VoidCallback onChanged;
 
   final Education entry;
 
@@ -185,7 +188,8 @@ class _EducationCard extends StatelessWidget {
       child: InkWell(
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute(
-            builder: (_) => EducationDetailScreen(education: entry),
+            builder: (_) =>
+                EducationDetailScreen(education: entry, onChanged: onChanged),
           ),
         ),
         child: Padding(

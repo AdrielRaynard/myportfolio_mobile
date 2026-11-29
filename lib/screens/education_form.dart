@@ -10,7 +10,9 @@ import 'package:myportofolio_mobile/validation/education_validators.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 
 class EducationFormPage extends StatefulWidget {
-  const EducationFormPage({super.key});
+  const EducationFormPage({super.key, this.initial});
+
+  final Education? initial;
 
   @override
   State<EducationFormPage> createState() => _EducationFormPageState();
@@ -25,6 +27,19 @@ class _EducationFormPageState extends State<EducationFormPage> {
   final _description = TextEditingController();
   EducationLevel _level = EducationLevel.s1;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final entry = widget.initial;
+    if (entry == null) return;
+    _school.text = entry.schoolName;
+    _level = entry.level;
+    _major.text = entry.major ?? '';
+    _start.text = entry.startYear.toString();
+    _graduation.text = entry.graduationYear?.toString() ?? '';
+    _description.text = entry.description;
+  }
 
   @override
   void dispose() {
@@ -49,6 +64,23 @@ class _EducationFormPageState extends State<EducationFormPage> {
       graduationYear: int.tryParse(_graduation.text.trim(), radix: 10),
       description: EducationValidators.plainText(_description.text),
     );
+    final original = widget.initial;
+    final changes = <String, dynamic>{};
+    if (original != null) {
+      final previous = original.toJson();
+      changes.addAll(education.toJson());
+      changes.removeWhere((key, value) => previous[key] == value);
+      // Preserve optional blank strings and unchanged server-provided text.
+      if (_school.text == original.schoolName) changes.remove('nama_sekolah');
+      if (_major.text == (original.major ?? '')) changes.remove('jurusan');
+      if (_description.text == original.description) {
+        changes.remove('deskripsi');
+      }
+      if (changes.isEmpty) {
+        _message('Belum ada perubahan.');
+        return;
+      }
+    }
     setState(() => _saving = true);
     String? requestToken;
     try {
@@ -56,10 +88,24 @@ class _EducationFormPageState extends State<EducationFormPage> {
       final token = context.read<AuthState>().token;
       if (token == null) return;
       requestToken = token;
-      final saved = await context.read<ApiClient>().createEducation(
-        education,
-        token: token,
-      );
+      final api = context.read<ApiClient>();
+      if (original != null) {
+        final id = original.id;
+        if (id == null) {
+          _message('Entri ini belum memiliki ID.');
+          return;
+        }
+        final saved = await api.updateEducation(
+          id: id,
+          token: token,
+          changes: changes,
+        );
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.of(context).pop(saved);
+        }
+        return;
+      }
+      final saved = await api.createEducation(education, token: token);
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final openList = await showDialog<bool>(
         context: context,
@@ -119,11 +165,15 @@ class _EducationFormPageState extends State<EducationFormPage> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tambah Pendidikan'),
+        title: Text(
+          widget.initial == null ? 'Tambah Pendidikan' : 'Edit Pendidikan',
+        ),
         backgroundColor: colors.primary,
         foregroundColor: colors.onPrimary,
       ),
-      drawer: const LeftDrawer(current: DrawerDestination.education),
+      drawer: widget.initial == null
+          ? const LeftDrawer(current: DrawerDestination.education)
+          : null,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -147,7 +197,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                     ),
                     DropdownButtonFormField<EducationLevel>(
                       decoration: _decoration('Tingkat Pendidikan'),
-                      initialValue: EducationLevel.s1,
+                      initialValue: _level,
                       isExpanded: true,
                       items: [
                         for (final level in EducationLevel.values)
