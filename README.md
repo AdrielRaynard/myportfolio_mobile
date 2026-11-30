@@ -1,5 +1,91 @@
 # MyPortfolio Mobile
 
+[![CI](https://github.com/AdrielRaynard/myportfolio_mobile/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/AdrielRaynard/myportfolio_mobile/actions/workflows/main.yaml)
+
+Aplikasi Flutter untuk portofolio Adriel Raynard Davis Sihotang, PBP B. Pada Assignment 9, pengunjung dapat membaca riwayat **Education** dari Django. Pemilik dapat menambah pendidikan. Pemilik dan anggota grup `Editor` dapat mengoreksi entri dari ponsel.
+
+[Menjalankan aplikasi](#menjalankan-assignment-9) · [Mencoba Education](#mencoba-education) · [Pengujian dan APK](#pengujian-dan-apk) · [Jawaban reflektif](#assignment-9) · [Penggunaan AI](#penggunaan-ai-pada-assignment-9) · [Arsip tugas sebelumnya](#arsip-tugas-7-dan-8)
+
+## Cara menjalankan tugas 9
+
+**Backend.** Kode DRF dan migrasi tersedia di [repositori Django](https://github.com/AdrielRaynard/myportofolio). Host PWS yang tercantum pada konfigurasi Django menyediakan alamat untuk dicoba melalui [endpoint daftar pendidikan](https://adriel-raynard-myportofolio.pws.cs.ui.ac.id/api/v1/educations/). Langkah berikut memakai backend lokal agar penilai juga dapat menguji operasi tulis dengan akun sendiri.
+
+Di PowerShell, dari direktori tempat kedua repositori akan disimpan, jalankan perintah berikut untuk backend. Jika sudah memiliki clone, mulai dari direktori repositorinya. Gunakan Python 3.13 dan jalankan dengan konfigurasi pengembangan (`PRODUCTION=False`) untuk memakai SQLite lokal.
+
+```powershell
+git clone https://github.com/AdrielRaynard/myportofolio.git
+cd myportofolio
+py -3.13 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+$env:PRODUCTION = "False"
+.\.venv\Scripts\python manage.py migrate
+.\.venv\Scripts\python manage.py createsuperuser
+.\.venv\Scripts\python manage.py runserver 0.0.0.0:8000
+```
+
+**Flutter.** Gunakan Flutter 3.47.9 dengan Dart 3.13.7, versi yang dipakai untuk pemeriksaan lokal dan kedua job CI. Di terminal kedua, dari root repositori mobile, jalankan perintah berikut.
+
+```sh
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+```
+
+Pada versi `build_runner` yang terkunci di proyek ini, opsi `--delete-conflicting-outputs` dari instruksi tugas menghasilkan peringatan bahwa opsi tersebut diabaikan. Generator tetap menghasilkan `lib/models/education.g.dart`.
+
+| Target | Perintah dari repositori mobile |
+|---|---|
+| Emulator Android dengan Django lokal | `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000` |
+| Chrome dengan Django lokal | `flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000` |
+| Ponsel dengan backend PWS | `flutter run --dart-define=API_BASE_URL=https://adriel-raynard-myportofolio.pws.cs.ui.ac.id` |
+
+`API_BASE_URL` berisi skema, host, dan port bila diperlukan. Klien menambahkan `/api/v1/...` sendiri. Pada emulator Android, `10.0.2.2` mengarah ke komputer pengembang. Pada Chrome, backend pengembangan mengizinkan CORS. Untuk frontend web produksi, daftarkan origin frontend pada `CORS_ALLOWED_ORIGINS` di Django. APK release menggunakan HTTPS.
+
+## Mencoba Education
+
+| Aksi | Cara mencoba | Hasil yang dapat diperiksa |
+|---|---|---|
+| Daftar publik | Buka **Daftar Pendidikan** dari kartu atau drawer sebelum login. | GET daftar menampilkan kartu. Pilih jenjang atau urutkan tahun. Tarik ke bawah untuk mengambil ulang data. |
+| Detail publik | Ketuk sebuah sekolah. | GET berdasarkan UUID menampilkan data terbaru, termasuk jenjang, tahun, jurusan, deskripsi, jumlah bintang, status bintang dari API, dan nama pemberi bintang. GET publik bersifat anonim sehingga `is_starred` bernilai `false` walaupun ada pengguna lain yang memberi bintang. |
+| Tambah | Buka **Tambah Pendidikan**, login sebagai superuser lokal, lalu isi sekolah dan tahun masuk. | **Simpan** mengirim POST. Ringkasan memakai respons 201 dari Django. Pilih **Lihat daftar** dan cocokkan entri dengan hasil GET di browser. |
+| **Fitur ekstra · Edit Pendidikan** | Dari detail, pilih **Edit Pendidikan**, login sebagai pemilik atau editor, lalu ubah satu nilai. | Formulir terisi data terakhir. Mengganti deskripsi mengirim `{"deskripsi":"…"}` ke URL UUID. Mengosongkan tahun lulus mengirim `{"tahun_lulus":null}`. Jika semua nilai sama, aplikasi memberi tahu pengguna tanpa mengirim PATCH. Detail memakai respons server dan daftar dimuat ulang. |
+| Hak akses dan sesi | Coba simpan sebagai pengguna biasa, lalu cabut token akun uji lewat Django Admin dan coba simpan lagi. | 403 mempertahankan sesi dan isian. Pada 401 aplikasi menghapus token lokal yang ditolak, meminta login ulang, dan menunggu pengguna menekan **Simpan** kembali. **Logout** mengakhiri sesi lokal dan meminta Django mencabut token. |
+
+Untuk mencoba peran editor, buat akun uji biasa melalui Django Admin dan masukkan ke grup bernama persis `Editor`. Aturan untuk POST dan PATCH ada di `main/permissions.py` pada backend. Kredensial untuk pengujian dibuat di lingkungan lokal masing-masing.
+
+## Pengujian dan APK
+
+```sh
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+```
+
+Pada salinan implementasi Assignment 9, **26 tes Flutter lulus**. Pengujian mencakup serialisasi berdasarkan kontrak DRF, GET publik, retry detail setelah 404, POST dan navigasi kembali, PATCH parsial, pengosongan tahun lulus, serta login ulang tanpa pengiriman ganda. Pengujian integrasi terpisah menjalankan `ApiClient` terhadap Django lokal dengan SQLite sementara. Pemilik berhasil membuat entri, editor memperbaruinya, dan GET berikutnya membaca perubahan itu. Akun pembaca menerima 403 untuk POST dan PATCH. Token yang sudah dicabut menerima 401.
+
+Buka run untuk commit yang akan dinilai di [GitHub Actions](https://github.com/AdrielRaynard/myportfolio_mobile/actions/workflows/main.yaml). Setelah kedua job sukses, bagian **Artifacts → app-release-apk** memuat ZIP yang berisi APK. Workflow memakai host PWS dari konfigurasi Django sebagai nilai awal. Repository variable `API_BASE_URL` dapat diarahkan ke origin HTTPS backend lain sebelum memulai build baru. Badge di atas mengikuti status aktual cabang `main`.
+
+### Assignment 9
+
+1. **Mengapa memakai model JSON dan membatasi field keluar?** `Education.fromJson` memetakan data Django ke tipe yang dipakai layar. `FieldRename.snake` menangani pola seperti `starCount` → `star_count`. Untuk nama Indonesia yang berbeda makna, anotasi eksplisit tetap diperlukan, misalnya `schoolName` → `nama_sekolah`. Dengan map mentah dari widget, salah ketik `school_name` pada POST membuat DRF menganggap nama sekolah kosong. Generator yang sama dipakai saat membaca, membuat, dan membandingkan perubahan. `includeToJson: false` memastikan UUID dan statistik bintang yang diterima dari server tidak ikut masuk ke payload tulis. Tes JSON memeriksa keenam kunci yang memang boleh dikirim.
+
+2. **Mengapa Future dibuat di `initState`, dan apa manfaat `ApiException`?** Mengubah filter atau urutan menjalankan `build` kembali. Jika GET dibuat di sana, satu tindakan lokal ikut memulai permintaan baru dan bisa mengembalikan layar ke indikator loading. Menyimpan Future di state membuat refresh eksplisit, misalnya ketika pengguna menarik daftar atau setelah hasil edit diterima. Respons sukses `[]` berarti daftar kosong. HTTP 503 berarti server gagal. `ApiException` mempertahankan kode status sehingga UI dapat menampilkan **Coba lagi**, mempertahankan isian pada 403, atau meminta login ulang pada 401.
+
+3. **Mengapa Django mendukung sesi dan token?** Browser yang login di situs Django memakai cookie sesi. Untuk operasi tulis dengan `SessionAuthentication`, DRF memeriksa CSRF karena browser menyertakan cookie secara otomatis. Flutter memperoleh token lewat endpoint login dan mengirim header `Authorization: Token <key>` saat menulis. `AuthState` menyimpan token dalam memori sehingga memulai ulang aplikasi memerlukan login baru. GET publik tetap dapat dilakukan tanpa token. Kedua mekanisme mengenali identitas pengguna dan memakai aturan peran Django yang sama. Logout saat terhubung mencabut token DRF di server dan membersihkan sesi Flutter.
+
+4. **Apa yang dikerjakan job `build` dan `build_apk`?** Job `build` memanggil reusable workflow Flutter Package. Workflow menyiapkan Flutter, memasang dependensi, menjalankan perintah setup untuk code generation, memeriksa format, menganalisis Dart, dan menjalankan tes beserta pengumpulan coverage. Proyek mengecualikan `*.g.dart` dari coverage dan mengatur `min_coverage: 0`. Tes tetap harus lulus, sedangkan persentase coverage belum menjadi syarat kelulusan. `build_apk` menunggu `build` berhasil. Runner baru melakukan checkout, memasang dependensi, membangkitkan kode lagi, membangun APK release dengan URL backend HTTPS, dan mengunggah `app-release-apk`. Berkas `*.g.dart` dapat dibentuk ulang dari model beserta versi generator di lockfile. Mengabaikannya di Git mencegah hasil generator yang kedaluwarsa atau konflik saat model berubah. Analyzer juga mengecualikan file tersebut. [Dokumentasi Flutter Package](https://workflows.vgv.dev/docs/workflows/flutter_package)
+
+## Penggunaan AI pada Assignment 9
+
+Saya menggunakan ChatGPT/Codex untuk membaca rubrik, membandingkan kode mobile dengan serializer dan izin Django, menyusun patch per commit, merancang pengujian, dan membuat draf dokumentasi. Saya memilih Education, meminta file lengkap yang bisa ditinjau sebelum diterapkan, dan menyetujui Edit Pendidikan sebagai fitur ekstra. Patch disiapkan pada salinan terpisah.
+
+Dua asumsi awal perlu dikoreksi melalui pemeriksaan kode dan tes. Aplikasi sudah memiliki integrasi GET dan POST sejak commit `d2e1746`, sehingga pekerjaan dilanjutkan dari implementasi itu. Saat tombol **Coba lagi** diuji pada detail, callback `setState` buatan AI secara tidak sengaja mengembalikan sebuah Future. Callback diperbaiki agar pembaruan state sinkron, lalu skenario 404 → retry → detail diuji ulang. Koreksi implementasi tersebut dibantu AI. Pemeriksaan model backend juga membedakan izin pemilik untuk POST dari izin editor untuk PATCH.
+
+Mock HTTP dapat memeriksa isi permintaan dan navigasi tanpa membuktikan Django menerapkan izin yang sama. Karena itu, klien Dart juga diuji dengan server Django dan basis data uji terisolasi. Hasil lokal tidak membuktikan kondisi deployment PWS, status GitHub Actions pada commit pengumpulan, atau perilaku APK pada ponsel fisik. Hasil pemeriksaan manual oleh pemilik dapat dicatat setelah APK dari commit pengumpulan dicoba.
+
+## Arsip Tugas 7 dan 8
+
+Bagian berikut mempertahankan dokumentasi, refleksi, dan AI disclosure dari tugas sebelumnya. Penyimpanan selama sesi dan tiga entri awal di bawah menjelaskan implementasi Tugas 8. Versi Assignment 9 membaca dan menyimpan data Education melalui Django.
+
 Aplikasi Flutter untuk Tugas 7 dan 8 Pemrograman Berbasis Platform (CSGE602022), Fakultas Ilmu Komputer Universitas Indonesia, Semester Gasal 2026/2027. Homepage menampilkan profil Adriel Raynard Davis Sihotang. User dapat membuka formulir proyek, menambahkan riwayat pendidikan, dan melihat daftar pendidikan berdasarkan jenjang atau tahun masuk.
 
 ## Daftar Isi
