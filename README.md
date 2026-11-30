@@ -64,7 +64,7 @@ Pada salinan implementasi Assignment 9, **26 tes Flutter lulus**. Pengujian menc
 
 Buka run untuk commit yang akan dinilai di [GitHub Actions](https://github.com/AdrielRaynard/myportfolio_mobile/actions/workflows/main.yaml). Setelah kedua job sukses, bagian **Artifacts → app-release-apk** memuat ZIP yang berisi APK. Workflow memakai host PWS dari konfigurasi Django sebagai nilai awal. Repository variable `API_BASE_URL` dapat diarahkan ke origin HTTPS backend lain sebelum memulai build baru. Badge di atas mengikuti status aktual cabang `main`.
 
-### Pertanyaan refleksi tugas 9
+### Assignment 9
 
 1. **Mengapa memakai model JSON dan membatasi field keluar?** `Education.fromJson` memetakan data Django ke tipe yang dipakai layar. `FieldRename.snake` menangani pola seperti `starCount` → `star_count`. Untuk nama Indonesia yang berbeda makna, anotasi eksplisit tetap diperlukan, misalnya `schoolName` → `nama_sekolah`. Dengan map mentah dari widget, salah ketik `school_name` pada POST membuat DRF menganggap nama sekolah kosong. Generator yang sama dipakai saat membaca, membuat, dan membandingkan perubahan. `includeToJson: false` memastikan UUID dan statistik bintang yang diterima dari server tidak ikut masuk ke payload tulis. Tes JSON memeriksa keenam kunci yang memang boleh dikirim.
 
