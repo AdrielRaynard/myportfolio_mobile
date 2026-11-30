@@ -64,7 +64,7 @@ Pada salinan implementasi Assignment 9, **26 tes Flutter lulus**. Pengujian menc
 
 Buka run untuk commit yang akan dinilai di [GitHub Actions](https://github.com/AdrielRaynard/myportfolio_mobile/actions/workflows/main.yaml). Setelah kedua job sukses, bagian **Artifacts → app-release-apk** memuat ZIP yang berisi APK. Workflow memakai host PWS dari konfigurasi Django sebagai nilai awal. Repository variable `API_BASE_URL` dapat diarahkan ke origin HTTPS backend lain sebelum memulai build baru. Badge di atas mengikuti status aktual cabang `main`.
 
-### Assignment 9
+### Pertanyaan refleksi tugas 9
 
 1. **Mengapa memakai model JSON dan membatasi field keluar?** `Education.fromJson` memetakan data Django ke tipe yang dipakai layar. `FieldRename.snake` menangani pola seperti `starCount` → `star_count`. Untuk nama Indonesia yang berbeda makna, anotasi eksplisit tetap diperlukan, misalnya `schoolName` → `nama_sekolah`. Dengan map mentah dari widget, salah ketik `school_name` pada POST membuat DRF menganggap nama sekolah kosong. Generator yang sama dipakai saat membaca, membuat, dan membandingkan perubahan. `includeToJson: false` memastikan UUID dan statistik bintang yang diterima dari server tidak ikut masuk ke payload tulis. Tes JSON memeriksa keenam kunci yang memang boleh dikirim.
 
@@ -74,7 +74,7 @@ Buka run untuk commit yang akan dinilai di [GitHub Actions](https://github.com/A
 
 4. **Apa yang dikerjakan job `build` dan `build_apk`?** Job `build` memanggil reusable workflow Flutter Package. Workflow menyiapkan Flutter, memasang dependensi, menjalankan perintah setup untuk code generation, memeriksa format, menganalisis Dart, dan menjalankan tes beserta pengumpulan coverage. Proyek mengecualikan `*.g.dart` dari coverage dan mengatur `min_coverage: 0`. Tes tetap harus lulus, sedangkan persentase coverage belum menjadi syarat kelulusan. `build_apk` menunggu `build` berhasil. Runner baru melakukan checkout, memasang dependensi, membangkitkan kode lagi, membangun APK release dengan URL backend HTTPS, dan mengunggah `app-release-apk`. Berkas `*.g.dart` dapat dibentuk ulang dari model beserta versi generator di lockfile. Mengabaikannya di Git mencegah hasil generator yang kedaluwarsa atau konflik saat model berubah. Analyzer juga mengecualikan file tersebut. [Dokumentasi Flutter Package](https://workflows.vgv.dev/docs/workflows/flutter_package)
 
-## Penggunaan AI pada Assignment 9
+## AI disclosure tugas 9
 
 Saya menggunakan ChatGPT/Codex untuk membaca rubrik, membandingkan kode mobile dengan serializer dan izin Django, menyusun patch per commit, merancang pengujian, dan membuat draf dokumentasi. Saya memilih Education, meminta file lengkap yang bisa ditinjau sebelum diterapkan, dan menyetujui Edit Pendidikan sebagai fitur ekstra. Patch disiapkan pada salinan terpisah.
 
